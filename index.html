@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Balatro — Arquitectura MVP (Model‑View‑Presenter)</title>
+  <style>
+    /* Reset pequeño */
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%}
+
+    :root{
+      --bg:#0b1020;
+      --panel:#0f1a2b;
+      --accent:#ffcc00;
+      --muted:#9fb0d0;
+      --glass: rgba(255,255,255,0.04);
+      --radius:14px;
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+
+    body{
+      background: radial-gradient(1200px 600px at 10% 10%, rgba(255,204,0,0.04), transparent),
+                  radial-gradient(1000px 500px at 90% 90%, rgba(0,170,255,0.03), transparent),
+                  var(--bg);
+      color: #e7f0ff;
+      padding: 32px;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+
+    .container{
+      max-width:1000px;margin:0 auto;display:grid;grid-template-columns:1fr 360px;gap:24px;align-items:start;
+    }
+
+    header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+    .brand{display:flex;gap:14px;align-items:center}
+    .logo{
+      width:58px;height:58px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#ff7ab6);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 30px rgba(0,0,0,0.5);
+      font-weight:800;color:#102033;font-size:22px
+    }
+    h1{font-size:20px}
+    p.lead{color:var(--muted);font-size:14px}
+
+    /* Main panel */
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);padding:20px;border-radius:var(--radius);box-shadow:0 6px 30px rgba(2,8,23,0.6);border:1px solid rgba(255,255,255,0.03)}
+
+    .hero{min-height:260px;display:flex;flex-direction:column;gap:16px;justify-content:center}
+    .hero h2{font-size:28px}
+    .hero p{color:var(--muted);max-width:64ch}
+
+    .controls{display:flex;gap:12px;flex-wrap:wrap}
+    button.btn{background:var(--accent);color:#102033;border:none;padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+
+    /* Right column */
+    aside{display:flex;flex-direction:column;gap:16px}
+    .stat{display:flex;gap:12px;align-items:center}
+    .stat .big{font-size:20px;font-weight:700}
+    .note{color:var(--muted);font-size:13px}
+
+    /* Joke card */
+    .joke-box{margin-top:12px;padding:14px;background:var(--glass);border-radius:10px;border:1px dashed rgba(255,255,255,0.03);min-height:84px;display:flex;align-items:center}
+    .joke-text{font-size:16px}
+
+    footer{grid-column:1/-1;margin-top:12px;color:var(--muted);font-size:13px;display:flex;justify-content:space-between}
+
+    /* small responsive */
+    @media (max-width:960px){
+      .container{grid-template-columns:1fr;}
+    }
+
+    /* small playful animation for logo */
+    @keyframes bounce{
+      0%,100%{transform:translateY(0)}
+      50%{transform:translateY(-6px)}
+    }
+    .logo{animation:bounce 3s infinite ease-in-out}
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">B</div>
+        <div>
+          <h1>Balatro</h1>
+          <p class="lead">Pequeña demo para explicar la arquitectura MVP — claridad y separación de responsabilidades.</p>
+        </div>
+      </div>
+      <div>
+        <small class="note">Proyecto educativo • Modelo: Model‑View‑Presenter</small>
+      </div>
+    </header>
+
+    <main class="card hero">
+      <h2>Bienvenido al teatro del Balatro</h2>
+      <p>Aquí verás una implementación sencilla del patrón MVP. Pulsa los botones para interactuar: generar chistes, marcar favoritos y ver estadísticas. El código separa claramente <strong>modelo</strong>, <strong>vista</strong> y <strong>presentador</strong>.</p>
+
+      <div class="controls">
+        <button id="btnNew" class="btn">Generar chiste</button>
+        <button id="btnFav" class="ghost">Marcar favorito</button>
+        <button id="btnClear" class="ghost">Borrar historial</button>
+      </div>
+
+      <div class="joke-box" aria-live="polite"><div id="joke" class="joke-text">Pulsa "Generar chiste" para comenzar — el Balatro espera para contar una broma.</div></div>
+
+      <section style="margin-top:14px">
+        <h3 style="font-size:16px;margin-bottom:8px">Historial (últimos 5)</h3>
+        <div id="history" class="card" style="padding:12px;min-height:60px"></div>
+      </section>
+    </main>
+
+    <aside>
+      <div class="card">
+        <h3 style="font-size:16px;margin-bottom:6px">Panel</h3>
+        <div class="stat"><div class="big" id="countGen">0</div><div class="note">Chistes generados</div></div>
+        <div class="stat"><div class="big" id="countFav">0</div><div class="note">Favoritos</div></div>
+
+        <hr style="margin:12px 0;border:none;border-top:1px solid rgba(255,255,255,0.03)">
+        <div class="note">Consejo: MVP mantiene la lógica de IU fuera del modelo y del presentador, facilitando pruebas y mantenimiento.</div>
+      </div>
+
+      <div class="card">
+        <h4 style="margin-bottom:6px">Sobre Balatro</h4>
+        <p class="note">Balatro significa bufón o comediante en latín. Este proyecto es simbólico: la "broma" es la funcionalidad, la arquitectura es la estructura que la hace sostenible.</p>
+      </div>
+    </aside>
+
+    <footer>
+      <div>Hecho con intención educativa • MVP</div>
+      <div id="time" class="note"></div>
+    </footer>
+  </div>
+
+  <script>
+    /* ==================== MODEL ====================
+       Responsable de almacenar datos, validaciones simples y persistencia local.
+    */
+    class BalatroModel {
+      constructor(storageKey = 'balatro_mvp'){
+        this.storageKey = storageKey;
+        this.state = {
+          generatedCount: 0,
+          favorites: [],
+          history: []
+        };
+        this._load();
+      }
+
+      _load(){
+        try{
+          const raw = localStorage.getItem(this.storageKey);
+          if(raw){
+            this.state = JSON.parse(raw);
+          }
+        }catch(e){
+          console.warn('No se pudo cargar storage', e)
+        }
+      }
+
+      _save(){
+        try{localStorage.setItem(this.storageKey, JSON.stringify(this.state))}catch(e){console.warn('No se pudo guardar storage',e)}
+      }
+
+      addJoke(text){
+        const entry = {id:Date.now(), text};
+        this.state.history.unshift(entry);
+        if(this.state.history.length>5) this.state.history.pop();
+        this.state.generatedCount += 1;
+        this._save();
+        return entry;
+      }
+
+      toggleFavorite(jokeId){
+        const exists = this.state.favorites.includes(jokeId);
+        if(exists){
+          this.state.favorites = this.state.favorites.filter(id=>id!==jokeId);
+        }else{
+          this.state.favorites.push(jokeId);
+        }
+        this._save();
+      }
+
+      clear(){
+        this.state = {generatedCount:0,favorites:[],history:[]};
+        this._save();
+      }
+
+      getState(){
+        // devolver copia defensiva
+        return JSON.parse(JSON.stringify(this.state));
+      }
+    }
+
+    /* ==================== VIEW ====================
+       Responsable de manipular DOM y presentar datos. No contiene lógica de negocio.
+    */
+    class BalatroView {
+      constructor(){
+        this.jokeEl = document.getElementById('joke');
+        this.historyEl = document.getElementById('history');
+        this.countGenEl = document.getElementById('countGen');
+        this.countFavEl = document.getElementById('countFav');
+        this.timeEl = document.getElementById('time');
+
+        // botones
+        this.btnNew = document.getElementById('btnNew');
+        this.btnFav = document.getElementById('btnFav');
+        this.btnClear = document.getElementById('btnClear');
+
+        // listeners (serán conectados por el presenter)
+        this.handlers = {};
+      }
+
+      bind(event, handler){
+        this.handlers[event] = handler;
+        if(event==='generate') this.btnNew.addEventListener('click', handler);
+        if(event==='favorite') this.btnFav.addEventListener('click', handler);
+        if(event==='clear') this.btnClear.addEventListener('click', handler);
+      }
+
+      render(state, latestJoke){
+        // mostrar chiste principal
+        this.jokeEl.textContent = latestJoke ? latestJoke.text : 'Pulsa "Generar chiste".';
+        // render historial
+        this.historyEl.innerHTML = '';
+        if(state.history.length===0){
+          this.historyEl.innerHTML = '<div class="note">Sin historial aún.</div>';
+        }else{
+          state.history.forEach(j => {
+            const div = document.createElement('div');
+            div.style.padding = '6px 0';
+            div.style.borderBottom = '1px solid rgba(255,255,255,0.02)';
+            div.innerHTML = `<div style="font-size:14px">${this._escape(j.text)}</div><div style="font-size:12px;color:var(--muted)">ID: ${j.id}</div>`;
+            this.historyEl.appendChild(div);
+          })
+        }
+
+        // contadores
+        this.countGenEl.textContent = state.generatedCount;
+        this.countFavEl.textContent = state.favorites.length;
+
+        // tiempo
+        this.timeEl.textContent = new Date().toLocaleString();
+      }
+
+      _escape(str){
+        // pequeña protección antes de insertar texto
+        return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      }
+
+      flash(message){
+        const original = this.jokeEl.textContent;
+        this.jokeEl.textContent = message;
+        setTimeout(()=>{ this.jokeEl.textContent = original }, 900);
+      }
+    }
+
+    /* ==================== PRESENTER ====================
+       Intermediario: recibe eventos de la vista, manipula el modelo y actualiza la vista.
+    */
+    class BalatroPresenter{
+      constructor(model, view){
+        this.model = model;
+        this.view = view;
+        this.latest = null;
+
+        // enlazar eventos
+        this.view.bind('generate', ()=>this.onGenerate());
+        this.view.bind('favorite', ()=>this.onFavorite());
+        this.view.bind('clear', ()=>this.onClear());
+
+        // render inicial
+        this._render();
+      }
+
+      onGenerate(){
+        // lógica de generación (aquí es simple y local)
+        const joke = this._randomJoke();
+        this.latest = this.model.addJoke(joke);
+        this._render();
+      }
+
+      onFavorite(){
+        if(!this.latest){
+          this.view.flash('No hay chiste actual para marcar.');
+          return;
+        }
+        this.model.toggleFavorite(this.latest.id);
+        this.view.flash('Favorito actualizado 👍');
+        this._render();
+      }
+
+      onClear(){
+        this.model.clear();
+        this.latest = null;
+        this.view.flash('Historial borrado');
+        this._render();
+      }
+
+      _render(){
+        const state = this.model.getState();
+        this.view.render(state, this.latest);
+      }
+
+      _randomJoke(){
+        // Pequeña lista de chistes / frases con tono de "balatro".
+        const jokes = [
+          "¿Por qué el bufón cruzó la plaza? Porque olvidó la salida del castillo.",
+          "Le dije a mi rey que necesitábamos Wi‑Fi en la torre. Me nombró Ministro de Señales.",
+          "Un balatro nunca se preocupa por los spoilers: siempre está improvisando.",
+          "Me pagaron en sonrisas... pero acepto monedas también.",
+          "¿Sabes por qué el público siempre aplaude? Porque aún no saben la rima final.",
+          "Si el escenario se cae, el balatro se inclina y se vuelve cortés con la gravedad.",
+          "Soy multitarea: cuento chistes y rompo el silencio incómodo al mismo tiempo.",
+          "Mi disfraz tiene más personalidad que la mitad de las cortes reales.",
+          "Entré por la puerta principal... pero salí por la carcajada lateral.",
+          "El secreto es simple: si una broma falla, la vuelves a contar con más confianza.",
+        ];
+        const idx = Math.floor(Math.random()*jokes.length);
+        return jokes[idx];
+      }
+    }
+
+    // Inicialización
+    (function init(){
+      const model = new BalatroModel();
+      const view = new BalatroView();
+      const presenter = new BalatroPresenter(model, view);
+      // exportamos para consola si el usuario quiere experimentar
+      window.__balatro = {model, view, presenter};
+    })();
+
+  </script>
+</body>
+</html>
